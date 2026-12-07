@@ -87,6 +87,22 @@ public class BattlegearUtils {
     }
 
     /**
+     * Swords "use" by blocking, and a block swallows every other click.
+     * In battlemode that hand should be attacking, so drop the block.
+     * Real uses (food, bows) and shields are left alone.
+     */
+    public static void releaseWeaponBlock(EntityPlayer player) {
+        if(!isPlayerInBattlemode(player) || !player.isUsingItem()) {
+            return;
+        }
+        ItemStack using = player.getItemInUse();
+        if(using == null || using.getItemUseAction() != EnumAction.block || using.getItem() instanceof IShield) {
+            return;
+        }
+        player.stopUsingItem();
+    }
+
+    /**
      * Helper method to check if player is in battlemode
      * @param player the target player entity
      * @return true if in battlemode

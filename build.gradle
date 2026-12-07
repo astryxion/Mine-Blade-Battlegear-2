@@ -42,7 +42,7 @@ minecraft {
     version = config.mcversion + "-" + config.forgeversion
     replace '$version', config.modversion
 }
-archivesBaseName = config.mcversion + "-" + config.distname
+archivesBaseName = "MB2-" + config.mcversion
 //Set the workspace
 sourceSets {
     main {

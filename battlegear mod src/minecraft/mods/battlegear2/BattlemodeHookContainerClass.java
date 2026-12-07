@@ -26,6 +26,7 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.MinecraftForge;
@@ -117,15 +118,30 @@ public final class BattlemodeHookContainerClass {
                         event.useItem = copy.useItem;
                     }
                 }
-            }else {//Right click
+            }else {//Right click is the offhand button: attack, unless that hand is actually using an item
                 ItemStack offhandItem = ((InventoryPlayerBattle) event.entityPlayer.inventory).getCurrentOffhandWeapon();
+                ItemStack mainHandItem = event.entityPlayer.getCurrentEquippedItem();
                 if(offhandItem == null) {
-                    sendOffSwingEvent(event, null, null);
-                }else if(BattlegearUtils.usagePriorAttack(offhandItem, event.entityPlayer, true)) {
-                    ItemStack mainHandItem = event.entityPlayer.getCurrentEquippedItem();
+                    //Empty fist. A sword in the other hand must not turn this punch into a block.
+                    if(mainHandItem == null || !BattlegearUtils.usagePriorAttack(mainHandItem, event.entityPlayer, false)) {
+                        denyMainHand(event);
+                        swingAttack(event, null);
+                    }
+                }else if(offhandItem.getItem() instanceof IShield) {
+                    //Shields block by holding the button. Don't also start a sword block.
+                    if(event.action == PlayerInteractEvent.Action.RIGHT_CLICK_AIR) {
+                        denyItemUse(event);
+                    }
+                }else if(BattlegearUtils.usagePriorAttack(offhandItem, event.entityPlayer, true) || offhandItem.getItem() instanceof ItemHoe) {
                     if (mainHandItem == null || !BattlegearUtils.usagePriorAttack(mainHandItem, event.entityPlayer, false)) {
                         event.setCanceled(true);
+                        event.useItem = Event.Result.DENY;
+                        event.useBlock = Event.Result.DENY;
                     }
+                }else if(!(offhandItem.getItem() instanceof IArrowContainer2)) {
+                    //Weapon or tool. Right click belongs to this hand, not the main hand.
+                    denyMainHand(event);
+                    swingAttack(event, offhandItem);
                 }
             }
         }else if(event.action == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) {
@@ -153,6 +169,44 @@ public final class BattlemodeHookContainerClass {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Stop this click from starting an item use, such as a sword block.
+     * Forge only skips the use when the event is cancelled.
+     */
+    private static void denyItemUse(PlayerInteractEvent event) {
+        if(event.action == PlayerInteractEvent.Action.RIGHT_CLICK_AIR) {
+            event.setCanceled(true);
+        }
+        event.useItem = Event.Result.DENY;
+    }
+
+    /**
+     * Keep the main hand out of an offhand click.
+     * Sneaking on a block still opens chests and doors.
+     * The client returns before the air click when the main hand is empty, so a block click has to be cancelled too.
+     */
+    private static void denyMainHand(PlayerInteractEvent event) {
+        event.useItem = Event.Result.DENY;
+        boolean openBlock = event.action == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && event.entityPlayer.isSneaking();
+        if(!openBlock) {
+            event.useBlock = Event.Result.DENY;
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * A cancelled block click is followed by an air click, except when the main hand is empty.
+     * Swing on only one of those so the offhand does not swing twice.
+     */
+    private static void swingAttack(PlayerInteractEvent event, ItemStack offhandItem) {
+        if(event.action == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && event.entityPlayer.isSneaking()) {
+            return;
+        }
+        if(event.action == PlayerInteractEvent.Action.RIGHT_CLICK_AIR || event.entityPlayer.getCurrentEquippedItem() == null) {
+            BattlegearUtils.sendOffSwingEvent(event, offhandItem);
         }
     }
 

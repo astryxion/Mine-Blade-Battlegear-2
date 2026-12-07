@@ -30,6 +30,7 @@ public final class BattlegearPacketHandeler {
         map.put(SpecialActionPacket.packetName, new SpecialActionPacket());
         map.put(LoginPacket.packetName, new LoginPacket());
         map.put(OffhandPlaceBlockPacket.packetName, new OffhandPlaceBlockPacket());
+        map.put(OffhandMinePacket.packetName, new OffhandMinePacket());
         map.put(PickBlockPacket.packetName, new PickBlockPacket());
         map.put(WieldSetPacket.packetName, new WieldSetPacket());
     }

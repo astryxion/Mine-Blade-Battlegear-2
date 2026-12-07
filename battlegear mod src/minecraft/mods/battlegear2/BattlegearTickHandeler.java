@@ -2,6 +2,7 @@ package mods.battlegear2;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import mods.battlegear2.api.core.BattlegearUtils;
 import mods.battlegear2.api.core.IBattlePlayer;
 import mods.battlegear2.api.core.InventoryPlayerBattle;
 import mods.battlegear2.api.quiver.QuiverArrowRegistry;
@@ -27,6 +28,7 @@ public final class BattlegearTickHandeler {
     }
 
     public void tickStart(EntityPlayer entityPlayer) {
+        BattlegearUtils.releaseWeaponBlock(entityPlayer);
 
         if (!entityPlayer.worldObj.isRemote && entityPlayer.worldObj instanceof WorldServer) {
 

@@ -333,43 +333,52 @@ public final class BattlegearRenderHelper {
     }
 
     public static void moveOffHandArm(Entity entity, ModelBiped biped, float frame) {
-        if (entity instanceof IBattlePlayer) {
-            IBattlePlayer player = (IBattlePlayer) entity;
-            float offhandSwing = 0.0F;
-
-            if(player.isBattlemode()){
-                ItemStack offhand = ((InventoryPlayerBattle)((EntityPlayer) entity).inventory).getCurrentOffhandWeapon();
-                if(offhand != null && offhand.getItem() instanceof IShield){
-                    offhandSwing = (float)player.getSpecialActionTimer() / (float)((IShield)offhand.getItem()).getBashTimer(offhand);
-                }else{
-                    offhandSwing = player.getOffSwingProgress(frame);
-                }
-            }
-
-            if (offhandSwing > 0.0F) {
-                if(biped.bipedBody.rotateAngleY!=0.0F){
-                    biped.bipedLeftArm.rotateAngleY -= biped.bipedBody.rotateAngleY;
-                    biped.bipedLeftArm.rotateAngleX -= biped.bipedBody.rotateAngleY;
-                }
-                biped.bipedBody.rotateAngleY = -MathHelper.sin(MathHelper.sqrt_float(offhandSwing) * (float)Math.PI * 2.0F) * 0.2F;
-
-                //biped.bipedRightArm.rotationPointZ = MathHelper.sin(biped.bipedBody.rotateAngleY) * 5.0F;
-                //biped.bipedRightArm.rotationPointX = -MathHelper.cos(biped.bipedBody.rotateAngleY) * 5.0F;
-
-                biped.bipedLeftArm.rotationPointZ = -MathHelper.sin(biped.bipedBody.rotateAngleY) * 5.0F;
-                biped.bipedLeftArm.rotationPointX = MathHelper.cos(biped.bipedBody.rotateAngleY) * 5.0F;
-
-                //biped.bipedRightArm.rotateAngleY += biped.bipedBody.rotateAngleY;
-                //biped.bipedRightArm.rotateAngleX += biped.bipedBody.rotateAngleY;
-                float f6 = 1.0F - offhandSwing;
-                f6 = 1.0F - f6*f6*f6;
-                double f8 = MathHelper.sin(f6 * (float)Math.PI) * 1.2D;
-                double f10 = MathHelper.sin(offhandSwing * (float)Math.PI) * -(biped.bipedHead.rotateAngleX - 0.7F) * 0.75F;
-                biped.bipedLeftArm.rotateAngleX -= f8 + f10;
-                biped.bipedLeftArm.rotateAngleY += biped.bipedBody.rotateAngleY * 3.0F;
-                biped.bipedLeftArm.rotateAngleZ = MathHelper.sin(offhandSwing * (float)Math.PI) * -0.4F;
-            }
+        if (!(entity instanceof IBattlePlayer)) {
+            return;
         }
+        IBattlePlayer player = (IBattlePlayer) entity;
+        if (!player.isBattlemode()) {
+            return;
+        }
+        ItemStack offhand = ((InventoryPlayerBattle) ((EntityPlayer) entity).inventory).getCurrentOffhandWeapon();
+        float offhandSwing;
+        if (offhand != null && offhand.getItem() instanceof IShield) {
+            offhandSwing = (float) player.getSpecialActionTimer() / (float) ((IShield) offhand.getItem()).getBashTimer(offhand);
+        } else {
+            // The model call passes its scale (0.0625), not the frame time, so the swing stepped once per tick.
+            offhandSwing = player.getOffSwingProgress(BattlegearClientTickHandeler.getPartialTick());
+        }
+        if (offhandSwing <= 0.0F) {
+            return;
+        }
+
+        // Same swing as the main hand, mirrored. The chest twist has to move both shoulders
+        // or the right arm stays planted while the body turns.
+        float bodyYaw = -MathHelper.sin(MathHelper.sqrt_float(offhandSwing) * (float) Math.PI * 2.0F) * 0.2F;
+        boolean mainHandSwinging = biped.onGround > 0.0F;
+        if (!mainHandSwinging) {
+            float delta = bodyYaw - biped.bipedBody.rotateAngleY;
+            biped.bipedBody.rotateAngleY = bodyYaw;
+            biped.bipedRightArm.rotationPointZ = MathHelper.sin(bodyYaw) * 5.0F;
+            biped.bipedRightArm.rotationPointX = -MathHelper.cos(bodyYaw) * 5.0F;
+            biped.bipedLeftArm.rotationPointZ = -MathHelper.sin(bodyYaw) * 5.0F;
+            biped.bipedLeftArm.rotationPointX = MathHelper.cos(bodyYaw) * 5.0F;
+            biped.bipedRightArm.rotateAngleY += delta;
+            biped.bipedRightArm.rotateAngleX += delta;
+            biped.bipedLeftArm.rotateAngleY += delta;
+        }
+
+        float curve = 1.0F - offhandSwing;
+        curve *= curve;
+        curve *= curve;
+        curve = 1.0F - curve;
+        float swing = MathHelper.sin(curve * (float) Math.PI);
+        float pitch = MathHelper.sin(offhandSwing * (float) Math.PI) * -(biped.bipedHead.rotateAngleX - 0.7F) * 0.75F;
+        biped.bipedLeftArm.rotateAngleX -= swing * 1.2F + pitch;
+        if (!mainHandSwinging) {
+            biped.bipedLeftArm.rotateAngleY += bodyYaw * 2.0F;
+        }
+        biped.bipedLeftArm.rotateAngleZ = MathHelper.sin(offhandSwing * (float) Math.PI) * 0.4F;
     }
 
     public static void renderItemIn3rdPerson(EntityPlayer par1EntityPlayer, ModelBiped modelBipedMain, float frame) {
